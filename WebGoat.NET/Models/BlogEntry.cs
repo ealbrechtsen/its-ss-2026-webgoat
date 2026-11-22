@@ -12,6 +12,8 @@ namespace WebGoatCore.Models
         public string Contents { get; set; }
         public string Author { get; set; }
 
+        // Der findes inden type eller konstruktor regler at objektet skal være gyldigt
+        // Det kan være tomt, langt eller falrigt. Du kan ligge lige hvad du vil ind i feltet.
         public virtual IList<BlogResponse> Responses { get; set; }
     }
 }
