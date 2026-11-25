@@ -95,7 +95,7 @@ namespace WebGoatCore
             services.ConfigureApplicationCookie(options =>
             {
                 // Cookie settings
-                options.Cookie.HttpOnly = true;
+                options.Cookie.HttpOnly = false;
                 options.ExpireTimeSpan = TimeSpan.FromMinutes(5);
 
                 options.LoginPath = "/Account/Login";
@@ -137,7 +137,11 @@ namespace WebGoatCore
             {
                 app.UseExceptionHandler($"/{StatusCodeController.NAME}?code=500");
             }*/
-            app.UseExceptionHandler($"/{StatusCodeController.NAME}?code=500");
+
+            // app.UseExceptionHandler($"/{StatusCodeController.NAME}?code=500");
+
+            
+            app.UseDeveloperExceptionPage();
 
             app.UseStatusCodePagesWithRedirects($"/{StatusCodeController.NAME}?code={{0}}");
 
