@@ -90,8 +90,10 @@ namespace WebGoatCore
                 options.User.AllowedUserNameCharacters = "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789-._@+";
             });
 
-            // Login-cookie er eksplicit sat til kun at kunne læses af javascript.
-            // ASP.NET Cores standardværdi er true. Det gør det derfor mulight at scripts kan aflæse brugers cookies
+            // HttpOnly er eksplicit sat til false, så beskyttelsen mod at script kan
+            // læse cookien er slået fra. ASP.NET Cores standardværdi er true, så det
+            // er et aktivt fravalg og ikke en forglemmelse. Et script, der udføres på
+            // siden, kan dermed aflæse login-cookien og bruge sessionen bagefter.
             services.ConfigureApplicationCookie(options =>
             {
                 // Cookie settings
