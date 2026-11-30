@@ -23,7 +23,7 @@ namespace WebGoatCore.Controllers
             return View(_blogEntryRepository.GetTopBlogEntries());
         }
 
-        // Hvis entryId ikke findes, kaster repositoryen en exception, som ikke håndteres. Det kan controlleren ikke håndtere
+        // Hvis entryId ikke findes, kaster repository en exception, som ikke håndteres. Det kan controlleren ikke håndtere
         // Ingen konsekvens men værd at holde øje med da det kunne skabe problemer senere.
         [HttpGet("{entryId}")]
         public IActionResult Reply(int entryId)
@@ -34,16 +34,23 @@ namespace WebGoatCore.Controllers
         // Alle der besøger hjemmesiden kan indsende et svar på et blogindlæg, men kun en bruger med rollen "Admin" kan oprette et nyt blogindlæg. 
         // I stedet for at afvise alle som ikke er en bruger så kan man spamme/oversvømme siden uden at vide hvem der er skyld i det
         [HttpPost("{entryId}")]
-        // Contents parameteret valideres ikke. Controlleren burde stoppe indhold som er for langt, eller som indeholder skadelige scripts.
-        // Men i stedet for at stoppe det, går det ind i både domænet og i databasen, hvilket er en kæmpe sikkerhedsrisiko.
-        // Stored XSS
+        // Valideringsport (stored XSS-fix): contents skal kunne blive til en BlogResponseText,
+        // ellers afvises svaret, før det når domænet og databasen. Kun den validerede værdi gemmes.
         public IActionResult Reply(int entryId, string contents)
         {
+            // Ugyldigt input: vis fejlen og gem intet
+            if (!BlogResponseText.TryCreate(contents, out var text))
+            {
+                ModelState.AddModelError("contents",
+                    $"Svaret skal være 1-{BlogResponseText.MaxLength} tegn og må ikke indeholde kontroltegn.");
+                return View(_blogEntryRepository.GetBlogEntry(entryId));
+            }
+
             var userName = User?.Identity?.Name ?? "Anonymous";
             var response = new BlogResponse()
             {
                 Author = userName,
-                Contents = contents,
+                Contents = text.Value, // gem kun den validerede tekst
                 BlogEntryId = entryId,
                 ResponseDate = DateTime.Now
             };
