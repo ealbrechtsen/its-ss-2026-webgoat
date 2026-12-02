@@ -1,119 +1,107 @@
-# WebGoat.NET version 0.3
+# Softwaresikkerhed – eksamensprojekt E26
 
-## Build status
+Analyse og forbedring af softwaresikkerheden i WebGoat.NET.
 
-![build .NET 8](https://github.com/tobyash86/WebGoat.NET/workflows/build%20.NET%208/badge.svg)
+Applikationen er bevidst sårbar og må kun køre lokalt i Docker.
+Original dokumentation for applikationen: readme.md
 
-## The next generation of the WebGoat example project to demonstrate OWASP TOP 10 vulnerabilities
+## Afgrænsning
 
-This is a re-implementation of the original [WebGoat project for .NET](https://github.com/rappayne/WebGoat.NET).
+Projektet analyserer brugstilfældet "Svare på blogindlæg".
 
-This web application is a learning platform that attempts to teach about
-common web security flaws. It contains generic security flaws that apply to
-most web applications. It also contains lessons that specifically pertain to
-the .NET framework. The exercises in this app are intended to teach about 
-web security attacks and how developers can overcome them.
+Risikovurderingen prioriterede dette misbrugstilfælde højest med risiko 12:
+En trusselsaktør kan lægge et svar op, der udfører handlinger hos andre besøgende.
 
-### WARNING!: 
-THIS WEB APPLICATION CONTAINS NUMEROUS SECURITY VULNERABILITIES 
-WHICH WILL RENDER YOUR COMPUTER VERY INSECURE WHILE RUNNING! IT IS HIGHLY
-RECOMMENDED TO COMPLETELY DISCONNECT YOUR COMPUTER FROM ALL NETWORKS WHILE
-RUNNING!
+Det er det misbrugstilfælde, implementeringen adresserer.
 
-### Notes:
- - Google Chrome performs filtering for reflected XSS attacks. These attacks
-   will not work unless chrome is run with the argument 
-   `--disable-xss-auditor`.
+## Metode
 
-## Requirements
-- .NET 8 SDK
+Brugstilfælde → Misbrugstilfælde → Risikovurdering → Trusselsmodellering → Implementering → Verifikation
 
-## How to build and run
+Artefakterne ligger i docs/ som PNG med draw.io-kilderne ved siden af.
+De er vist samlet i docs/README.md i den rækkefølge, metoden følger.
 
-### 1. Running in a Docker container
+## Implementering
 
-The provided Dockerfile is compatible with both Linux and Windows containers.  
-To build a Docker image, execute the following command:
+Blogsvar blev gemt uden validering og vist med @Html.Raw(...). Et svar med et
+script blev derfor udført i andre besøgendes browser. Det er stored XSS.
+
+Løsningen har tre dele.
+
+1. Domæneprimitiv i WebGoat.NET/Models/BlogResponseText.cs
+Invarianter håndhæves i konstruktøren: ikke tom, højst 1000 tegn, ingen kontroltegn.
+Objektet kan ikke eksistere i en ugyldig tilstand.
+
+2. Valideringsport i WebGoat.NET/Controllers/BlogController.cs
+Reply afviser input, der ikke kan blive til en BlogResponseText.
+Kun den validerede værdi gemmes.
+
+3. Output-encoding i WebGoat.NET/Views/Blog/Index.cshtml og
+WebGoat.NET/Views/Blog/_BlogEntryPartial.cshtml
+@Html.Raw(...) er fjernet. Razor HTML-encoder nu indholdet.
+
+Inputvalidering afviser ugyldige data ved tillidsgrænsen. Output-encoding sikrer,
+at gyldig tekst ikke fortolkes som HTML. De løser hver sit problem og erstatter
+ikke hinanden.
+
+## Verifikation
+
+Unit-tests ligger i WebGoat.NET.Tests/BlogResponseTextTests.cs og køres med:
+
+```sh
+dotnet test
+```
+
+De tester, at tom tekst, for lang tekst og kontroltegn afvises, og at almindelig
+tekst, linjeskift og tekst der ligner HTML accepteres.
+
+Manuel verifikation af XSS-fixet er dokumenteret i docs/verifikation/
+
+## Kendte fravalg
+
+## Kendte fravalg
+
+Vi har fundet følgende gennem trusselsmodelleringen, men har ikke rettet dem i
+dette projekt. Hvert punkt svarer til en række i STRIDE-analysen i docs/README.md
+
+Login er ikke påkrævet for at svare på et blogindlæg (BlogController.cs)
+Spoofing. Man kan ikke se, hvem der reelt har skrevet et svar. Vi har ikke rettet
+det, fordi det er en beslutning om, hvordan bloggen skal fungere, og ikke en fejl
+i koden. Misbrugstilfældet fik desuden kun moderat risiko.
+
+Der logges ikke, hvem der opretter et svar (BlogResponseRepository.cs)
+Repudiation. Der gemmes hverken bruger-id eller tidsstempel, så en bruger kan nægte
+at have skrevet et svar. Vi har valgt det fra, fordi det ikke hører til det
+misbrugstilfælde, vi prioriterede.
+
+Cookie.HttpOnly er sat til false (Startup.cs)
+Information Disclosure. Et script på siden kan læse login-cookien og dermed overtage
+en brugers session. Vi har ikke ændret det, men det betyder, at vores XSS-fix er det
+eneste, der beskytter mod det.
+
+UseDeveloperExceptionPage er altid slået til (Startup.cs)
+Information Disclosure. Uventede fejl viser stacktrace og filstier til brugeren.
+Single() i BlogEntryRepository.cs udløser det, hvis man beder om et blogindlæg-id,
+der ikke findes. Fejlhåndtering er ikke en del af vores afgrænsning.
+
+Der er ingen rate limiting på Reply
+Denial of Service. Vi begrænser længden på et svar til 1000 tegn i BlogResponseText,
+men ikke hvor mange svar man kan sende. Kun delvist løst.
+
+Der sættes ingen Content-Security-Policy (Startup.cs)
+Elevation of Privilege. Output-encoding løser XSS i blogfunktionen, men hvis der
+findes XSS et andet sted i applikationen, er der ikke noget til at stoppe scriptet.
+
+At noget står på listen betyder ikke, at vi synes, risikoen er i orden. Vi har
+bare ikke nået den.
+
+## Kør applikationen
 
 ```sh
 docker build --pull --rm -t webgoat.net .
+docker run --rm -d -p 127.0.0.1:5000:8080 --name webgoat.net webgoat.net
 ```
 
-Please note that Linux image is already built by pipeline and can be pulled from [here](https://github.com/users/tobyash86/packages?repo_name=WebGoat.NET).
+Åbn http://localhost:5000 og stop igen med docker stop webgoat.net
 
-#### Linux containers
-
-To run the `webgoat.net` image, execute the following command:
-
-```sh
-docker run --rm -d -p 5000:80 --name webgoat.net webgoat.net
-```
-
-WebGoat.NET website should be accessible at http://localhost:5000.
-
-#### Windows containers
-
-To run `webgoat.net` image, execute the following command:
-
-```sh
-docker run --rm --name webgoat.net webgoat.net
-```
-
-Windows containers do not support binding to localhost. To access the website, you need to provide the IP address of your Docker container. To obtain the IP, execute the following command:
-
-```sh
-docker exec webgoat.net ipconfig
-```
-The output will include the IP of the 'webgoat.net' container, for example:
-
-```
-Ethernet adapter Ethernet:
-
-   Connection-specific DNS Suffix  . : 
-   Link-local IPv6 Address . . . . . : fe80::1967:6598:124:cfa3%4
-   IPv4 Address. . . . . . . . . . . : 172.29.245.43
-   Subnet Mask . . . . . . . . . . . : 255.255.240.0
-   Default Gateway . . . . . . . . . : 172.29.240.1
-```
-
-In the above example, you can access the WebGoat.NETCore website at http://172.29.245.43.
-
-#### Stopping Docker container
-
-To stop the `webgoat.net` container, execute the following command:
-
-```sh
-docker stop webgoat.net
-```
-
-### 2. Run locally using dotnet.exe (Kestrel)
-
-1. Build and publish WebGoat.NET with the following command:
-
-```sh
-dotnet publish -c release -o ./app 
-```
-
-The web application will be deployed to the `app` folder in the current directory.
-
-2. Execute the web application on localhost with the following command:
-
-```sh
-dotnet ./app/WebGoat.NET.dll --urls=http://localhost:5000
-```
-
-The the WebGoat.NET website will be accessible at the URL specified with the `--urls` parameter: http://localhost:5000.
-
-### 3. Run using a script
-The WebGoat.NET projects ships with scripts that allow you to conveniently run the web application. The following scripts are located in the the "script" directory in the root of the project:
-- runInDocker.bat - Runs the application in a Docker container on Windows.
-- runInDocker.sh - Runs the application in a Docker container on Linux.
-- runLocal.bat - Runs the application locally on Windows.
-- runLocal.sh - Runs the application locally on Linux.
-
-## Known issues:
-
-1. The latest OWASP Top 10 is not covered. The uncovered vulnerabilities need to be added to the code base.
-2. Educational documents/trainings for any categories of the latest OWASP Top 10 are not available.
-
-
+Porten bindes til 127.0.0.1, så applikationen ikke er tilgængelig fra netværket.
