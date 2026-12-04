@@ -2,9 +2,9 @@
 
 <div class="blogEntryTitle">@Model.Title</div>
 <div class="blogEntryContents">
-@* HTML.Raw beder Razor om at vise indholdet som HTML, og ikke som tekst. Det betyder at hvis der er HTML tags i indholdet, så vil de blive vist som HTML og ikke som tekst. 
-Det betyder også at hvis der er JavaScript i indholdet, så vil det blive kørt. Det er en XSS sårbarhed. *@
-@Html.Raw(Model.Contents)
+@* Tidligere: @Html.Raw(Model.Contents) - viste indholdet som rå HTML, så indlejret JavaScript blev kørt (XSS).
+Nu bruges @Model.Contents, som Razor automatisk HTML-encoder, så tags vises som tekst. *@
+@Model.Contents
 </div>
 @* Her er et fint eksempel på hvordan man kan vise indholdet som tekst, og ikke som HTML. 
 det betyder at hvis der er HTML tags i indholdet, så vil de blive vist som tekst og ikke som HTML. Ærgo mere sikkert  *@

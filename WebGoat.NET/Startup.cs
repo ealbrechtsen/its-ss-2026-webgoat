@@ -92,8 +92,8 @@ namespace WebGoatCore
 
             // HttpOnly er eksplicit sat til false, så beskyttelsen mod at script kan
             // læse cookien er slået fra. ASP.NET Cores standardværdi er true, så det
-            // er et aktivt fravalg og ikke en forglemmelse. Et script, der udføres på
-            // siden, kan dermed aflæse login-cookien og bruge sessionen bagefter.
+            // er et aktivt fravalg og ikke glemt. Et script, der udføres på
+            // siden, kan altså aflæse login-cookien og bruge sessionen bagefter.
             services.ConfigureApplicationCookie(options =>
             {
                 // Cookie settings
@@ -107,7 +107,7 @@ namespace WebGoatCore
 
             services.AddDistributedMemoryCache();
 
-            // samme problem for session cookies 
+            // samme problem for session cookies
             services.AddSession(options =>
             {
                 options.Cookie.HttpOnly = false;
@@ -142,7 +142,10 @@ namespace WebGoatCore
 
             // app.UseExceptionHandler($"/{StatusCodeController.NAME}?code=500");
 
-            
+            // Der sættes ingen sikkerhedsheadere, fx Content-Security-Policy. Uden CSP kører browseren
+            // ethvert script på siden, også inline scripts, så der er intet ekstra værn, hvis XSS
+            // slipper igennem. Værd at kigge på (uden for scope i denne forbedring).
+
             app.UseDeveloperExceptionPage();
 
             app.UseStatusCodePagesWithRedirects($"/{StatusCodeController.NAME}?code={{0}}");
