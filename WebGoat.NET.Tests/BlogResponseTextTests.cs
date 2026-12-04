@@ -18,23 +18,23 @@ namespace WebGoat.NET.Tests
         }
 
         // Tekst over maksimal længde (1000 tegn) skal afvises
-        // [Fact]
-        // public void Rejects_text_longer_than_max_length()
-        // {
-        //     var tooLong = new string('a', BlogResponseText.MaxLength + 1);
+        [Fact]
+        public void Rejects_text_longer_than_max_length()
+        {
+            var tooLong = new string('a', BlogResponseText.MaxLength + 1);
 
-        //     Assert.False(BlogResponseText.TryCreate(tooLong, out _));
-        //     Assert.Throws<ArgumentException>(() => BlogResponseText.Create(tooLong));
-        // }
+            Assert.False(BlogResponseText.TryCreate(tooLong, out _));
+            Assert.Throws<ArgumentException>(() => BlogResponseText.Create(tooLong));
+        }
         
         // Tekst på præcis maksimal længde skal accepteres (grænseværdi)
-        // [Fact]
-        // public void Accepts_text_of_exactly_max_length()
-        // {
-        //     var maxLength = new string('a', BlogResponseText.MaxLength);
+        [Fact]
+        public void Accepts_text_of_exactly_max_length()
+        {
+            var maxLength = new string('a', BlogResponseText.MaxLength);
 
-        //     Assert.True(BlogResponseText.TryCreate(maxLength, out _));
-        // }
+            Assert.True(BlogResponseText.TryCreate(maxLength, out _));
+        }
 
         // Kontroltegn skal afvises
         [Theory]
@@ -60,14 +60,14 @@ namespace WebGoat.NET.Tests
         }
 
         // Tekst der ligner kode, fx HTML-tags, skal accepteres
-        // [Fact]
-        // public void Accepts_text_that_looks_like_code()
-        // {
-        //     // Gyldig tekst - beskyttelsen mod at den fortolkes som HTML ligger i output-encodingen, ikke her.
-        //     const string input = "<b>fed</b>";
+        [Fact]
+        public void Accepts_text_that_looks_like_code()
+        {
+            // Gyldig tekst - beskyttelsen mod at den fortolkes som HTML ligger i output-encodingen, ikke her.
+            const string input = "<b>fed</b>";
 
-        //     Assert.True(BlogResponseText.TryCreate(input, out var result));
-        //     Assert.Equal(input, result!.Value);
-        // }
+            Assert.True(BlogResponseText.TryCreate(input, out var result));
+            Assert.Equal(input, result!.Value);
+        }
     }
 }
