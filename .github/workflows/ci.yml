@@ -1,0 +1,68 @@
+# Tre automatiske kontroller, der hver dækker sin del:
+#   1. Unit tests      -> domænereglerne (BlogResponseText)
+#   2. NuGet-scanning  -> tredjepartsafhængigheder
+#   3. CodeQL          -> dataflow i egen kode (statisk analyse / taint)
+# Docker-imaget bygges kun, hvis testene er grønne.
+
+name: CI
+
+on:
+  push:
+    branches: [ main, 'ci/**' ]
+  pull_request:
+    branches: [ main ]
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-dotnet@v6
+        with:
+          dotnet-version: '8.0.x'
+
+      - name: Restore dependencies
+        run: dotnet restore
+
+      - name: Build solution
+        run: dotnet build --no-restore
+
+      # 1. Fejler en test, stopper jobbet her, og Docker-imaget bygges ikke.
+      - name: Run unit tests
+        run: dotnet test --no-build
+
+      # 2. Rapporterer sårbare pakker. Fundene vurderes fagligt og fejler ikke buildet.
+      - name: Scan NuGet dependencies
+        run: dotnet list package --vulnerable --include-transitive
+
+      # Kører kun, hvis alle trin ovenfor er grønne.
+      - name: Build Docker image
+        run: docker build -t webgoat .
+
+  # 3. Statisk analyse af egen kode
+  codeql:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      security-events: write
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-dotnet@v6
+        with:
+          dotnet-version: '8.0.x'
+
+      - uses: github/codeql-action/init@v4
+        with:
+          languages: csharp
+          build-mode: manual
+          queries: security-extended
+
+      - name: Build for CodeQL
+        run: dotnet build --no-incremental
+
+      - uses: github/codeql-action/analyze@v4
